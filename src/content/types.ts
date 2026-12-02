@@ -85,6 +85,8 @@ export interface EquivalenceDrill extends BaseDrill {
   reference: string;
   /** Equivalence chain, one law per step: "≡ formula  [Law]". Each step is machine-checked. */
   stepsExplanation: string[];
+  /** Simplification drills: at most this many atom/constant occurrences. */
+  maxLiterals?: number;
 }
 
 export interface ProofDrill extends BaseDrill {
@@ -93,6 +95,8 @@ export interface ProofDrill extends BaseDrill {
   initialLines?: ProofLine[];
   referenceProof: ProofLine[];
   primitiveOnly?: boolean;
+  /** Canonical rule names (as in the verifier, e.g. 'PC', 'MT', 'LEM') the proof must use. */
+  requiredRules?: string[];
 }
 
 export interface JustifyLine {

@@ -5,6 +5,8 @@ import { Classification, truthTable } from '../logic/semantics';
 export interface TruthTableBuilderProps {
   formulas: string[];
   defaultIncludeSubformulas?: boolean;
+  /** Sub-formula columns are part of the answer: always shown and graded. */
+  requireSubformulas?: boolean;
   classifyTarget?: Classification;
   onSolved?: () => void;
   onAttempted?: () => void;
@@ -21,11 +23,13 @@ const CLASS_LABELS: Record<Classification, string> = {
 export const TruthTableBuilder: React.FC<TruthTableBuilderProps> = ({
   formulas,
   defaultIncludeSubformulas = false,
+  requireSubformulas = false,
   classifyTarget,
   onSolved,
   onAttempted,
 }) => {
-  const [showSubformulas, setShowSubformulas] = useState(defaultIncludeSubformulas);
+  const [showSubformulasState, setShowSubformulas] = useState(defaultIncludeSubformulas);
+  const showSubformulas = requireSubformulas || showSubformulasState;
   const [answers, setAnswers] = useState<Record<string, CellValue>>({});
   const [chosenClass, setChosenClass] = useState<Classification | ''>('');
   const [checked, setChecked] = useState(false);
@@ -105,17 +109,21 @@ export const TruthTableBuilder: React.FC<TruthTableBuilderProps> = ({
   return (
     <div className="tt-builder">
       <div className="tt-toolbar">
-        <label className="checkbox-label">
-          <input
-            type="checkbox"
-            checked={showSubformulas}
-            onChange={(e) => {
-              setShowSubformulas(e.target.checked);
-              setChecked(false);
-            }}
-          />
-          <span>Show intermediate sub-formula columns</span>
-        </label>
+        {requireSubformulas ? (
+          <span className="tt-hint">Every sub-formula column is graded.</span>
+        ) : (
+          <label className="checkbox-label">
+            <input
+              type="checkbox"
+              checked={showSubformulas}
+              onChange={(e) => {
+                setShowSubformulas(e.target.checked);
+                setChecked(false);
+              }}
+            />
+            <span>Show intermediate sub-formula columns</span>
+          </label>
+        )}
         <span className="tt-hint">Click a cell to cycle T → F → blank (Imperial order: T down to F).</span>
       </div>
 

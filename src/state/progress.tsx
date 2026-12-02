@@ -49,6 +49,8 @@ interface AppStateContextValue {
   progress: ProgressState;
   markAttempted: (drillId: string, moduleId: string) => void;
   markSolved: (drillId: string, moduleId: string) => void;
+  /** Records a solved exam part without changing lastVisited (parts have no route). */
+  markPartSolved: (partId: string) => void;
   recordVisit: (moduleId: string, drillId?: string) => void;
   resetProgress: () => void;
   theme: ThemeChoice;
@@ -111,6 +113,18 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     [persistProgress],
   );
 
+  const markPartSolved = useCallback(
+    (partId: string) => {
+      setProgress((prev) => {
+        if (prev.solved[partId]) return prev;
+        const next: ProgressState = { ...prev, solved: { ...prev.solved, [partId]: true } };
+        persistProgress(next);
+        return next;
+      });
+    },
+    [persistProgress],
+  );
+
   const recordVisit = useCallback(
     (moduleId: string, drillId?: string) => {
       setProgress((prev) => {
@@ -144,6 +158,7 @@ export const AppStateProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         progress,
         markAttempted,
         markSolved,
+        markPartSolved,
         recordVisit,
         resetProgress,
         theme,

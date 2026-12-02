@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Drill, ExamDrill, JustifyDrill, SpotBugDrill } from '../content/types';
-import { ProofLine, verifyProof } from '../logic/fitch';
+import { ProofLine, rulesUsed, verifyProof } from '../logic/fitch';
 import {
   formatFormula,
   formatFullyBracketed,
@@ -12,12 +12,14 @@ import {
 } from '../logic/parser';
 import {
   collectAtoms,
+  countLeaves,
   equivalent,
   evaluate,
   formatValuation,
   isCNF,
   isDNF,
   isFullNormalForm,
+  truthTable,
   usesOnlyNand,
   Valuation,
 } from '../logic/semantics';
@@ -25,7 +27,7 @@ import { useAppState } from '../state/progress';
 import { FitchProver } from './FitchProver';
 import { FormulaInput } from './FormulaInput';
 import { RulesCheatSheet } from './RulesCheatSheet';
-import { computeBoxEdges, StaticFitchProof } from './StaticFitchProof';
+import { computeBoxEdges, FitchBoxSegments, StaticFitchProof } from './StaticFitchProof';
 import { TruthTableBuilder } from './TruthTableBuilder';
 
 export interface DrillRunnerProps {
@@ -48,12 +50,17 @@ export const DrillRunner: React.FC<DrillRunnerProps> = (props) =>
   );
 
 const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 'h2', embedded }) => {
-  const { progress, markAttempted: markAttemptedGlobal, markSolved: markSolvedGlobal } = useAppState();
-  const [partSolved, setPartSolved] = useState(false);
-  const isSolved = embedded ? partSolved : Boolean(progress.solved[drill.id]);
+  const {
+    progress,
+    markAttempted: markAttemptedGlobal,
+    markSolved: markSolvedGlobal,
+    markPartSolved,
+  } = useAppState();
+  const isSolved = Boolean(progress.solved[drill.id]);
+  const [ruleWarning, setRuleWarning] = useState<string | null>(null);
   const markSolved = (id: string, moduleId: string) => {
     if (embedded) {
-      setPartSolved(true);
+      markPartSolved(id);
       embedded.onSolved();
     } else markSolvedGlobal(id, moduleId);
   };
@@ -204,6 +211,13 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
     const formName = drill.targetForm.toUpperCase();
     if (eq.equivalent && formOk && drill.full && !isFullNormalForm(parsed.formula, drill.targetForm, getAtoms(source))) {
       fail(`Equivalent and in ${formName}, but not FULL: every ${drill.targetForm === 'cnf' ? 'clause' : 'term'} must mention every atom (${getAtoms(source).join(', ')}) exactly once, one per ${drill.targetForm === 'cnf' ? 'F' : 'T'} row.`);
+      return;
+    }
+
+    if (eq.equivalent && formOk && drill.maxLiterals !== undefined && countLeaves(parsed.formula) > drill.maxLiterals) {
+      fail(
+        `Equivalent and in ${formName}, but not simplified: aim for at most ${drill.maxLiterals} literal${drill.maxLiterals === 1 ? '' : 's'}. Keep applying laws (Distributivity, Contradiction, Identity, Absorption).`,
+      );
       return;
     }
 
@@ -391,6 +405,7 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
             key={drill.id}
             formulas={drill.formulas}
             defaultIncludeSubformulas={drill.includeSubformulas}
+            requireSubformulas={drill.includeSubformulas}
             classifyTarget={drill.classifyTarget}
             onAttempted={() => markAttempted(drill.id, drill.moduleId)}
             onSolved={() => markSolved(drill.id, drill.moduleId)}
@@ -476,8 +491,24 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
               initialLines={drill.initialLines}
               primitiveOnly={drill.primitiveOnly}
               onAttempted={() => markAttempted(drill.id, drill.moduleId)}
-              onComplete={() => markSolved(drill.id, drill.moduleId)}
+              onComplete={(lines) => {
+                const used = rulesUsed(lines);
+                const missing = (drill.requiredRules ?? []).filter((r) => !used.has(r));
+                if (missing.length > 0) {
+                  setRuleWarning(
+                    `The proof is valid, but this drill asks you to use ${missing.join(', ')}. Rework it with that rule to get the credit.`,
+                  );
+                  return;
+                }
+                setRuleWarning(null);
+                markSolved(drill.id, drill.moduleId);
+              }}
             />
+            {ruleWarning && (
+              <p className="feedback-banner is-warn" role="status">
+                <strong>!</strong> {ruleWarning}
+              </p>
+            )}
             <RulesCheatSheet collapsible defaultOpen={false} primitiveOnly={drill.primitiveOnly} />
           </div>
         )}
@@ -629,6 +660,13 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
                 </code>
               </p>
             )}
+            {drill.kind === 'truthtable' && (
+              <ReferenceTruthTable
+                formulas={drill.formulas}
+                includeSubformulas={Boolean(drill.includeSubformulas)}
+                classifyTarget={drill.classifyTarget}
+              />
+            )}
             {drill.kind === 'countermodel' && (
               <p>
                 Countermodel valuation: <code className="mono">{formatValuation(drill.referenceValuation)}</code>
@@ -683,38 +721,29 @@ const JustifyEditor: React.FC<{
       {drill.lines.map((line, idx) => {
         const lineNo = idx + 1;
         const edge = edges[idx]!;
-        const rails = Array.from({ length: line.depth }, (_, k) => k + 1);
         return (
           <div key={lineNo} role="listitem" className="fitch-row">
             <span className="fitch-gutter mono">{lineNo}.</span>
-            <div className="fitch-body">
-              {rails.map((d) => (
-                <span
-                  key={d}
-                  className={`fitch-rail ${edge.opensAtDepth === d ? 'rail-open' : ''} ${edge.closesAtDepths.includes(d) ? 'rail-close' : ''} ${d === line.depth ? 'rail-inner' : ''}`}
-                  aria-hidden="true"
-                />
-              ))}
-              <div
-                className={`fitch-cell ${line.depth > 0 ? 'in-box' : ''} ${edge.opensAtDepth === line.depth ? 'box-top' : ''} ${edge.closesAtDepths.includes(line.depth) ? 'box-bottom' : ''} ${edge.isAsmLine ? 'is-asm' : ''}`}
-              >
-                <span className="fitch-formula mono">{line.formula}</span>
-                {line.editable ? (
-                  <input
-                    type="text"
-                    className="fitch-input fitch-just-input mono"
-                    aria-label={`Justification for line ${lineNo} (${line.formula})`}
-                    placeholder="Rule & citation…"
-                    value={inputs[idx] ?? ''}
-                    onChange={(e) => onChange(idx, e.target.value)}
-                    spellCheck={false}
-                    autoComplete="off"
-                  />
-                ) : (
-                  <span className="fitch-just mono">{line.justification}</span>
-                )}
-              </div>
+            <div className="fitch-body" style={{ '--depth': line.depth } as React.CSSProperties}>
+              <FitchBoxSegments depth={line.depth} edge={edge} />
+              <span className="fitch-formula mono">{line.formula}</span>
             </div>
+            {line.editable ? (
+              <span className="fitch-just-col">
+                <input
+                  type="text"
+                  className="fitch-input fitch-just-input mono"
+                  aria-label={`Justification for line ${lineNo} (${line.formula})`}
+                  placeholder="Rule & citation…"
+                  value={inputs[idx] ?? ''}
+                  onChange={(e) => onChange(idx, e.target.value)}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </span>
+            ) : (
+              <span className="fitch-just mono">{line.justification}</span>
+            )}
           </div>
         );
       })}
@@ -724,9 +753,7 @@ const JustifyEditor: React.FC<{
 
 const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({ drill, headingLevel }) => {
   const { progress, markAttempted, markSolved } = useAppState();
-  const [solvedParts, setSolvedParts] = useState<Record<string, boolean>>({});
-  useEffect(() => setSolvedParts({}), [drill]);
-  const earned = drill.parts.reduce((sum, p) => sum + (solvedParts[p.drill.id] ? p.marks : 0), 0);
+  const earned = drill.parts.reduce((sum, p) => sum + (progress.solved[p.drill.id] ? p.marks : 0), 0);
   const isSolved = Boolean(progress.solved[drill.id]);
   const Heading = headingLevel;
 
@@ -760,12 +787,10 @@ const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({
                 label: part.label,
                 marks: part.marks,
                 onAttempted: () => markAttempted(drill.id, drill.moduleId),
-                onSolved: () =>
-                  setSolvedParts((prev) => {
-                    const next = { ...prev, [part.drill.id]: true };
-                    if (drill.parts.every((p) => next[p.drill.id])) markSolved(drill.id, drill.moduleId);
-                    return next;
-                  }),
+                onSolved: () => {
+                  const others = drill.parts.filter((p) => p.drill.id !== part.drill.id);
+                  if (others.every((p) => progress.solved[p.drill.id])) markSolved(drill.id, drill.moduleId);
+                },
               }}
             />
           </li>
@@ -773,5 +798,46 @@ const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({
       </ol>
       <p className="solution-explanation">{drill.explanation}</p>
     </section>
+  );
+};
+
+const ReferenceTruthTable: React.FC<{
+  formulas: string[];
+  includeSubformulas: boolean;
+  classifyTarget?: string;
+}> = ({ formulas, includeSubformulas, classifyTarget }) => {
+  const table = truthTable(
+    formulas.map((f) => parseFormulaOrThrow(f)),
+    includeSubformulas,
+  );
+  return (
+    <div className="table-scroll">
+      <table className="tt-table mono">
+        <caption className="sr-only">Completed reference truth table</caption>
+        <thead>
+          <tr>
+            {table.columns.map((c) => (
+              <th key={c.label} scope="col">
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, r) => (
+            <tr key={r}>
+              {row.values.map((v, i) => (
+                <td key={i}>{v ? 'T' : 'F'}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {classifyTarget && (
+        <p>
+          Classification: <strong>{classifyTarget}</strong>
+        </p>
+      )}
+    </div>
   );
 };

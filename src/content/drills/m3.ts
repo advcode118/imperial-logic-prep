@@ -4,7 +4,7 @@ const M = 'm3-equivalences';
 
 export const M3_DRILLS: Drill[] = [
   {
-    id: 'm3-d1',
+    id: 'm3-direct-arg',
     moduleId: M,
     kind: 'mc',
     title: 'Structure a direct semantic argument',
@@ -59,6 +59,7 @@ export const M3_DRILLS: Drill[] = [
     ],
     targetForm: 'cnf',
     reference: 'p',
+    maxLiterals: 1,
     hints: ['Implication law twice: (¬q ∨ p) ∧ (¬¬q ∨ p).', 'Double negation, then distributivity in reverse: p ∨ (¬q ∧ q).'],
     explanation:
       '≡ (¬q ∨ p) ∧ (q ∨ p) [Imp, DN] ≡ p ∨ (¬q ∧ q) [Comm, Dist] ≡ p ∨ ⊥ [Contradiction] ≡ p [Identity]. A lone literal is already in CNF.',

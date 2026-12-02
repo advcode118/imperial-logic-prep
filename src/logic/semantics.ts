@@ -351,3 +351,10 @@ export function usesOnlyNand(f: Formula): boolean {
   if (f.kind === 'bin' && f.op === 'nand') return usesOnlyNand(f.left) && usesOnlyNand(f.right);
   return false;
 }
+
+/** Number of atom and constant occurrences (leaves) in a formula. */
+export function countLeaves(f: Formula): number {
+  if (f.kind === 'atom' || f.kind === 'const') return 1;
+  if (f.kind === 'not') return countLeaves(f.operand);
+  return countLeaves(f.left) + countLeaves(f.right);
+}
