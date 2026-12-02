@@ -24,14 +24,14 @@ Drills live in `src/content/drills/m1.ts` … `m5.ts`; lessons in `src/content/m
 
 | Suite | Count |
 | --- | ---: |
-| Vitest `src/content/content.test.ts` | 58 |
+| Vitest `src/content/content.test.ts` | 62 |
 | Vitest `src/logic/fitch.test.ts` | 17 |
 | Vitest `src/logic/parser.test.ts` | 12 |
 | Vitest `src/logic/semantics.test.ts` | 6 |
-| **Vitest total** | **93** |
+| **Vitest total** | **97** |
 | Playwright axe (11 pages × light/dark) | 22 |
-| Playwright functional (route smoke, prover, drills) | 13 |
-| **Playwright total** | **35** |
+| Playwright functional (route smoke, prover, drills) | 15 |
+| **Playwright total** | **37** |
 
 ### What Vitest machine-verifies (every drill, including exam parts)
 - Proofs: each reference passes the Fitch verifier, is complete at depth 0, uses exactly the stated
