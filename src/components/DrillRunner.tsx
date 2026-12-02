@@ -19,6 +19,7 @@ import {
   isCNF,
   isDNF,
   isFullNormalForm,
+  truthTable,
   usesOnlyNand,
   Valuation,
 } from '../logic/semantics';
@@ -643,6 +644,13 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
                 </code>
               </p>
             )}
+            {drill.kind === 'truthtable' && (
+              <ReferenceTruthTable
+                formulas={drill.formulas}
+                includeSubformulas={Boolean(drill.includeSubformulas)}
+                classifyTarget={drill.classifyTarget}
+              />
+            )}
             {drill.kind === 'countermodel' && (
               <p>
                 Countermodel valuation: <code className="mono">{formatValuation(drill.referenceValuation)}</code>
@@ -774,5 +782,46 @@ const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({
       </ol>
       <p className="solution-explanation">{drill.explanation}</p>
     </section>
+  );
+};
+
+const ReferenceTruthTable: React.FC<{
+  formulas: string[];
+  includeSubformulas: boolean;
+  classifyTarget?: string;
+}> = ({ formulas, includeSubformulas, classifyTarget }) => {
+  const table = truthTable(
+    formulas.map((f) => parseFormulaOrThrow(f)),
+    includeSubformulas,
+  );
+  return (
+    <div className="table-scroll">
+      <table className="tt-table mono">
+        <caption className="sr-only">Completed reference truth table</caption>
+        <thead>
+          <tr>
+            {table.columns.map((c) => (
+              <th key={c.label} scope="col">
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row, r) => (
+            <tr key={r}>
+              {row.values.map((v, i) => (
+                <td key={i}>{v ? 'T' : 'F'}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {classifyTarget && (
+        <p>
+          Classification: <strong>{classifyTarget}</strong>
+        </p>
+      )}
+    </div>
   );
 };
