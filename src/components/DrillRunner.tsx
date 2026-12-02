@@ -25,7 +25,7 @@ import { useAppState } from '../state/progress';
 import { FitchProver } from './FitchProver';
 import { FormulaInput } from './FormulaInput';
 import { RulesCheatSheet } from './RulesCheatSheet';
-import { computeBoxEdges, StaticFitchProof } from './StaticFitchProof';
+import { computeBoxEdges, FitchBoxSegments, StaticFitchProof } from './StaticFitchProof';
 import { TruthTableBuilder } from './TruthTableBuilder';
 
 export interface DrillRunnerProps {
@@ -688,38 +688,29 @@ const JustifyEditor: React.FC<{
       {drill.lines.map((line, idx) => {
         const lineNo = idx + 1;
         const edge = edges[idx]!;
-        const rails = Array.from({ length: line.depth }, (_, k) => k + 1);
         return (
           <div key={lineNo} role="listitem" className="fitch-row">
             <span className="fitch-gutter mono">{lineNo}.</span>
-            <div className="fitch-body">
-              {rails.map((d) => (
-                <span
-                  key={d}
-                  className={`fitch-rail ${edge.opensAtDepth === d ? 'rail-open' : ''} ${edge.closesAtDepths.includes(d) ? 'rail-close' : ''} ${d === line.depth ? 'rail-inner' : ''}`}
-                  aria-hidden="true"
-                />
-              ))}
-              <div
-                className={`fitch-cell ${line.depth > 0 ? 'in-box' : ''} ${edge.opensAtDepth === line.depth ? 'box-top' : ''} ${edge.closesAtDepths.includes(line.depth) ? 'box-bottom' : ''} ${edge.isAsmLine ? 'is-asm' : ''}`}
-              >
-                <span className="fitch-formula mono">{line.formula}</span>
-                {line.editable ? (
-                  <input
-                    type="text"
-                    className="fitch-input fitch-just-input mono"
-                    aria-label={`Justification for line ${lineNo} (${line.formula})`}
-                    placeholder="Rule & citation…"
-                    value={inputs[idx] ?? ''}
-                    onChange={(e) => onChange(idx, e.target.value)}
-                    spellCheck={false}
-                    autoComplete="off"
-                  />
-                ) : (
-                  <span className="fitch-just mono">{line.justification}</span>
-                )}
-              </div>
+            <div className="fitch-body" style={{ '--depth': line.depth } as React.CSSProperties}>
+              <FitchBoxSegments depth={line.depth} edge={edge} />
+              <span className="fitch-formula mono">{line.formula}</span>
             </div>
+            {line.editable ? (
+              <span className="fitch-just-col">
+                <input
+                  type="text"
+                  className="fitch-input fitch-just-input mono"
+                  aria-label={`Justification for line ${lineNo} (${line.formula})`}
+                  placeholder="Rule & citation…"
+                  value={inputs[idx] ?? ''}
+                  onChange={(e) => onChange(idx, e.target.value)}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </span>
+            ) : (
+              <span className="fitch-just mono">{line.justification}</span>
+            )}
           </div>
         );
       })}
