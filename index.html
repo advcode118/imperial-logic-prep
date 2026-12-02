@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>COMP40018 Logic &amp; Reasoning Prep — Propositional Logic</title>
+    <meta
+      name="description"
+      content="Quick lessons, interactive drills, truth table builder, and Fitch natural deduction verifier for Imperial COMP40018 Propositional Logic."
+    />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('ilp:theme');
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.setAttribute('data-theme', t);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
