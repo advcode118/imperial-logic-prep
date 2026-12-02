@@ -4,7 +4,7 @@ const M = 'm3-equivalences';
 
 export const M3_DRILLS: Drill[] = [
   {
-    id: 'm3-d1',
+    id: 'm3-direct-arg',
     moduleId: M,
     kind: 'mc',
     title: 'Structure a direct semantic argument',
