@@ -11,6 +11,7 @@ export const M5_DRILLS: Drill[] = [
     title: 'Chained Modus Tollens',
     prompt: 'Prove p → q, q → r, ¬r ⊢ ¬p with MT — no boxes needed.',
     sequent: { premises: ['p → q', 'q → r', '¬r'], conclusion: '¬p' },
+    requiredRules: ['MT'],
     referenceProof: [
       l(0, 'p → q', 'premise'),
       l(0, 'q → r', 'premise'),
@@ -46,6 +47,7 @@ export const M5_DRILLS: Drill[] = [
     title: 'Proof by contradiction (PC)',
     prompt: 'Prove ¬q → ¬p ⊢ p → q. Use PC for the atomic goal q.',
     sequent: { premises: ['¬q → ¬p'], conclusion: 'p → q' },
+    requiredRules: ['PC'],
     referenceProof: [
       l(0, '¬q → ¬p', 'premise'),
       l(1, 'p', 'asm'),
@@ -91,6 +93,7 @@ export const M5_DRILLS: Drill[] = [
     title: 'Lemma split: ¬p → q ⊢ p ∨ q',
     prompt: 'Prove ¬p → q ⊢ p ∨ q with Lemma (p ∨ ¬p) and ∨E.',
     sequent: { premises: ['¬p → q'], conclusion: 'p ∨ q' },
+    requiredRules: ['LEM', 'orE'],
     referenceProof: [
       l(0, '¬p → q', 'premise'),
       l(0, 'p ∨ ¬p', 'Lemma'),

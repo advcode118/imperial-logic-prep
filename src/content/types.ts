@@ -95,6 +95,8 @@ export interface ProofDrill extends BaseDrill {
   initialLines?: ProofLine[];
   referenceProof: ProofLine[];
   primitiveOnly?: boolean;
+  /** Canonical rule names (as in the verifier, e.g. 'PC', 'MT', 'LEM') the proof must use. */
+  requiredRules?: string[];
 }
 
 export interface JustifyLine {

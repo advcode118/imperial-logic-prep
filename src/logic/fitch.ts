@@ -1135,3 +1135,13 @@ export function parseTextProof(text: string): ProofLine[] {
 
   return out;
 }
+
+/** Canonical names of the rules cited in a proof (unparseable justifications are skipped). */
+export function rulesUsed(lines: ProofLine[]): Set<string> {
+  const used = new Set<string>();
+  for (const line of lines) {
+    const parsed = parseJustification(line.justification);
+    if (parsed.ok) used.add(parsed.value.rule);
+  }
+  return used;
+}

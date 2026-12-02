@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Drill, ExamDrill, JustifyDrill, SpotBugDrill } from '../content/types';
-import { ProofLine, verifyProof } from '../logic/fitch';
+import { ProofLine, rulesUsed, verifyProof } from '../logic/fitch';
 import {
   formatFormula,
   formatFullyBracketed,
@@ -491,8 +491,24 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
               initialLines={drill.initialLines}
               primitiveOnly={drill.primitiveOnly}
               onAttempted={() => markAttempted(drill.id, drill.moduleId)}
-              onComplete={() => markSolved(drill.id, drill.moduleId)}
+              onComplete={(lines) => {
+                const used = rulesUsed(lines);
+                const missing = (drill.requiredRules ?? []).filter((r) => !used.has(r));
+                if (missing.length > 0) {
+                  setRuleWarning(
+                    `The proof is valid, but this drill asks you to use ${missing.join(', ')}. Rework it with that rule to get the credit.`,
+                  );
+                  return;
+                }
+                setRuleWarning(null);
+                markSolved(drill.id, drill.moduleId);
+              }}
             />
+            {ruleWarning && (
+              <p className="feedback-banner is-warn" role="status">
+                <strong>!</strong> {ruleWarning}
+              </p>
+            )}
             <RulesCheatSheet collapsible defaultOpen={false} primitiveOnly={drill.primitiveOnly} />
           </div>
         )}

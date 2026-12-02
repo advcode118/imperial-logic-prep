@@ -62,7 +62,8 @@ export const FitchProver: React.FC<FitchProverProps> = ({
   const edges = useMemo(() => computeBoxEdges(lines), [lines]);
 
   useEffect(() => {
-    if (verification.complete && !completedNotifiedRef.current) {
+    if (!verification.complete) completedNotifiedRef.current = false;
+    else if (!completedNotifiedRef.current) {
       completedNotifiedRef.current = true;
       onComplete?.(lines);
     }
