@@ -48,12 +48,17 @@ export const DrillRunner: React.FC<DrillRunnerProps> = (props) =>
   );
 
 const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 'h2', embedded }) => {
-  const { progress, markAttempted: markAttemptedGlobal, markSolved: markSolvedGlobal } = useAppState();
-  const [partSolved, setPartSolved] = useState(false);
-  const isSolved = embedded ? partSolved : Boolean(progress.solved[drill.id]);
+  const {
+    progress,
+    markAttempted: markAttemptedGlobal,
+    markSolved: markSolvedGlobal,
+    markPartSolved,
+  } = useAppState();
+  const isSolved = Boolean(progress.solved[drill.id]);
+  const [ruleWarning, setRuleWarning] = useState<string | null>(null);
   const markSolved = (id: string, moduleId: string) => {
     if (embedded) {
-      setPartSolved(true);
+      markPartSolved(id);
       embedded.onSolved();
     } else markSolvedGlobal(id, moduleId);
   };
@@ -724,9 +729,7 @@ const JustifyEditor: React.FC<{
 
 const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({ drill, headingLevel }) => {
   const { progress, markAttempted, markSolved } = useAppState();
-  const [solvedParts, setSolvedParts] = useState<Record<string, boolean>>({});
-  useEffect(() => setSolvedParts({}), [drill]);
-  const earned = drill.parts.reduce((sum, p) => sum + (solvedParts[p.drill.id] ? p.marks : 0), 0);
+  const earned = drill.parts.reduce((sum, p) => sum + (progress.solved[p.drill.id] ? p.marks : 0), 0);
   const isSolved = Boolean(progress.solved[drill.id]);
   const Heading = headingLevel;
 
@@ -760,12 +763,10 @@ const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({
                 label: part.label,
                 marks: part.marks,
                 onAttempted: () => markAttempted(drill.id, drill.moduleId),
-                onSolved: () =>
-                  setSolvedParts((prev) => {
-                    const next = { ...prev, [part.drill.id]: true };
-                    if (drill.parts.every((p) => next[p.drill.id])) markSolved(drill.id, drill.moduleId);
-                    return next;
-                  }),
+                onSolved: () => {
+                  const others = drill.parts.filter((p) => p.drill.id !== part.drill.id);
+                  if (others.every((p) => progress.solved[p.drill.id])) markSolved(drill.id, drill.moduleId);
+                },
               }}
             />
           </li>
