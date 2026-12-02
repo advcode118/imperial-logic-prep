@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { parseTextProof, ProofLine, ProofSequent, verifyProof } from '../logic/fitch';
-import { computeBoxEdges } from './StaticFitchProof';
+import { computeBoxEdges, FitchBoxSegments } from './StaticFitchProof';
 
 const PROVER_SYMBOLS = ['¬', '∧', '∨', '→', '↔', '⊥', '⊤', '✓'];
 
@@ -56,6 +56,8 @@ export const FitchProver: React.FC<FitchProverProps> = ({
     () => verifyProof(lines, sequent, { primitiveOnly }),
     [lines, sequent, primitiveOnly],
   );
+  const isEmpty = lines.every((ln) => ln.formula.trim() === '' && ln.justification.trim() === '');
+  const statusTone = verification.complete ? 'good' : isEmpty ? 'neutral' : verification.allLinesOk ? 'warn' : 'bad';
 
   const edges = useMemo(() => computeBoxEdges(lines), [lines]);
 
@@ -220,10 +222,16 @@ export const FitchProver: React.FC<FitchProverProps> = ({
             {primitiveOnly && <span className="pill-tag">Primitive rules only</span>}
           </div>
           <div
-            className={`prover-status-pill ${verification.complete ? 'status-good' : verification.allLinesOk ? 'status-warn' : 'status-bad'}`}
+            className={`prover-status-pill status-${statusTone}`}
             role="status"
           >
-            {verification.complete ? '✓ Proof complete' : verification.allLinesOk ? '… In progress' : '✗ Check errors'}
+            {verification.complete
+              ? '✓ Proof complete'
+              : isEmpty
+                ? '○ Not started'
+                : verification.allLinesOk
+                  ? '… In progress'
+                  : '✗ Check errors'}
           </div>
         </div>
       )}
@@ -307,7 +315,6 @@ export const FitchProver: React.FC<FitchProverProps> = ({
           const lineNo = idx + 1;
           const v = verification.lines[idx]!;
           const edge = edges[idx]!;
-          const rails = Array.from({ length: line.depth }, (_, k) => k + 1);
           const isBlank = line.formula.trim() === '' && line.justification.trim() === '';
 
           return (
@@ -316,23 +323,8 @@ export const FitchProver: React.FC<FitchProverProps> = ({
                 <span className="fitch-gutter mono" aria-label={`Line ${lineNo}`}>
                   {lineNo}.
                 </span>
-                <div className="fitch-body">
-                  {rails.map((d) => {
-                    const isInnermost = d === line.depth;
-                    const opens = edge.opensAtDepth === d;
-                    const closes = edge.closesAtDepths.includes(d);
-                    return (
-                      <span
-                        key={d}
-                        className={`fitch-rail ${opens ? 'rail-open' : ''} ${closes ? 'rail-close' : ''} ${isInnermost ? 'rail-inner' : ''}`}
-                        aria-hidden="true"
-                      />
-                    );
-                  })}
-
-                  <div
-                    className={`fitch-cell fitch-edit-cell ${line.depth > 0 ? 'in-box' : ''} ${edge.opensAtDepth === line.depth ? 'box-top' : ''} ${edge.closesAtDepths.includes(line.depth) ? 'box-bottom' : ''} ${edge.isAsmLine ? 'is-asm' : ''}`}
-                  >
+                <div className="fitch-body" style={{ '--depth': line.depth } as React.CSSProperties}>
+                  <FitchBoxSegments depth={line.depth} edge={edge} />
                     <input
                       ref={(el) => {
                         formulaRefs.current[idx] = el;
@@ -348,6 +340,8 @@ export const FitchProver: React.FC<FitchProverProps> = ({
                       spellCheck={false}
                       autoComplete="off"
                     />
+                </div>
+                <div className="fitch-just-col">
                     <input
                       ref={(el) => {
                         justRefs.current[idx] = el;
@@ -370,7 +364,6 @@ export const FitchProver: React.FC<FitchProverProps> = ({
                     >
                       {isBlank ? '·' : v.ok ? '✓' : '✗'}
                     </span>
-                  </div>
                 </div>
 
                 <div className="row-controls" aria-label={`Controls for line ${lineNo}`}>
@@ -445,11 +438,13 @@ export const FitchProver: React.FC<FitchProverProps> = ({
       </div>
 
       <div
-        className={`feedback-banner ${verification.complete ? 'is-good' : verification.allLinesOk ? 'is-warn' : 'is-bad'}`}
+        className={`feedback-banner is-${statusTone}`}
         role="status"
       >
-        <strong>{verification.complete ? '✓' : verification.allLinesOk ? '!' : '✗'}</strong>{' '}
-        {verification.summary}
+        <strong>{verification.complete ? '✓' : isEmpty ? '○' : verification.allLinesOk ? '!' : '✗'}</strong>{' '}
+        {isEmpty
+          ? 'Empty proof. Start with the premises (justification “premise”), or Tab on a blank formula to open an assumption box.'
+          : verification.summary}
       </div>
     </div>
   );

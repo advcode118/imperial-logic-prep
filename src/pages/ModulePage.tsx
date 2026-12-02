@@ -69,9 +69,12 @@ const renderBlock = (block: LessonBlock, idx: number) => {
       );
     case 'code':
       return (
-        <pre key={idx} className="lesson-code mono">
-          <code>{block.content}</code>
-        </pre>
+        <figure key={idx} className="lesson-code-figure">
+          {block.caption && <figcaption className="lesson-code-caption mono">{block.caption}</figcaption>}
+          <pre className="lesson-code mono">
+            <code>{block.content}</code>
+          </pre>
+        </figure>
       );
   }
 };

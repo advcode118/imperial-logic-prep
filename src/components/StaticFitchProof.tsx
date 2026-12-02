@@ -10,6 +10,26 @@ export interface StaticFitchProofProps {
   compact?: boolean;
 }
 
+export interface BoxEdge {
+  opensAtDepth: number | null;
+  closesAtDepths: number[];
+  isAsmLine: boolean;
+}
+
+/** One horizontal slice of every enclosing assumption box, stacked to form nested bordered boxes. */
+export const FitchBoxSegments: React.FC<{ depth: number; edge: BoxEdge }> = ({ depth, edge }) => (
+  <>
+    {Array.from({ length: depth }, (_, k) => k + 1).map((d) => (
+      <span
+        key={d}
+        aria-hidden="true"
+        className={`fitch-box-seg ${edge.opensAtDepth === d ? 'seg-open' : ''} ${edge.closesAtDepths.includes(d) ? 'seg-close' : ''} ${d === depth && edge.isAsmLine ? 'seg-asm' : ''}`}
+        style={{ '--d': d } as React.CSSProperties}
+      />
+    ))}
+  </>
+);
+
 export function computeBoxEdges(lines: ProofLine[]): Array<{
   opensAtDepth: number | null;
   closesAtDepths: number[];
@@ -66,7 +86,6 @@ export const StaticFitchProof: React.FC<StaticFitchProofProps> = ({
           const lineNo = idx + 1;
           const edge = edges[idx]!;
           const isHighlighted = highlightLine === lineNo;
-          const rails = Array.from({ length: line.depth }, (_, k) => k + 1);
 
           return (
             <div
@@ -77,26 +96,11 @@ export const StaticFitchProof: React.FC<StaticFitchProofProps> = ({
               <span className="fitch-gutter mono" aria-label={`Line ${lineNo}`}>
                 {lineNo}.
               </span>
-              <div className="fitch-body">
-                {rails.map((d) => {
-                  const isInnermost = d === line.depth;
-                  const opens = edge.opensAtDepth === d;
-                  const closes = edge.closesAtDepths.includes(d);
-                  return (
-                    <span
-                      key={d}
-                      className={`fitch-rail ${opens ? 'rail-open' : ''} ${closes ? 'rail-close' : ''} ${isInnermost ? 'rail-inner' : ''}`}
-                      aria-hidden="true"
-                    />
-                  );
-                })}
-                <div
-                  className={`fitch-cell ${line.depth > 0 ? 'in-box' : ''} ${edge.opensAtDepth === line.depth ? 'box-top' : ''} ${edge.closesAtDepths.includes(line.depth) ? 'box-bottom' : ''} ${edge.isAsmLine ? 'is-asm' : ''}`}
-                >
-                  <span className="fitch-formula mono">{line.formula}</span>
-                  <span className="fitch-just mono">{line.justification}</span>
-                </div>
+              <div className="fitch-body" style={{ '--depth': line.depth } as React.CSSProperties}>
+                <FitchBoxSegments depth={line.depth} edge={edge} />
+                <span className="fitch-formula mono">{line.formula}</span>
               </div>
+              <span className="fitch-just mono">{line.justification}</span>
             </div>
           );
         })}
