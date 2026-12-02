@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ProofLine, ProofSequent, verifyProof } from '../logic/fitch';
+import { ProofLine, ProofSequent, rulesUsed, verifyProof } from '../logic/fitch';
 import { formulaEquals, getAtoms, hasExplicitBracketing, parseFormulaOrThrow } from '../logic/parser';
 import {
   classify,
+  countLeaves,
   entails,
   equivalent,
   evaluate,
@@ -257,5 +258,36 @@ describe('banned content scan', () => {
   it('contains no Discrete Maths or First-Order Logic vocabulary', () => {
     const hits = collectStrings(content).filter((t) => DISCRETE_MATHS_PATTERNS.some((re) => re.test(t)));
     expect(hits).toEqual([]);
+  });
+});
+
+describe('drill-specific grading constraints', () => {
+  it('every reference proof uses the rules its drill requires', () => {
+    for (const d of allDrillsWithParts()) {
+      if (d.kind !== 'proof' || !d.requiredRules) continue;
+      const used = rulesUsed(d.referenceProof);
+      for (const r of d.requiredRules) expect(used.has(r), `${d.id} uses ${r}`).toBe(true);
+    }
+  });
+
+  it('a valid proof that skips a required rule is detectable', () => {
+    const pc = allDrillsWithParts().find((d) => d.id === 'm5-pc');
+    expect(pc?.kind === 'proof' && pc.requiredRules).toEqual(['PC']);
+    expect(rulesUsed([{ depth: 0, formula: 'p', justification: '¬¬E(1)' }]).has('PC')).toBe(false);
+  });
+
+  it('simplification references meet their literal budget, and an unsimplified CNF does not', () => {
+    const budgeted = allDrillsWithParts().filter((d) => d.kind === 'equivalence' && d.maxLiterals !== undefined);
+    expect(budgeted.length).toBeGreaterThan(0);
+    for (const d of budgeted) {
+      if (d.kind !== 'equivalence') continue;
+      expect(countLeaves(parseFormulaOrThrow(d.reference)), d.id).toBeLessThanOrEqual(d.maxLiterals!);
+    }
+    expect(countLeaves(parseFormulaOrThrow('(p ∨ ¬q) ∧ (p ∨ q)'))).toBeGreaterThan(1);
+  });
+
+  it('Phase 1 drill ids are not reused for different exercises', () => {
+    // Phase 1 m3-d1 was a different exercise; reusing the id would carry over stale progress.
+    expect(DRILLS.some((d) => d.id === 'm3-d1')).toBe(false);
   });
 });

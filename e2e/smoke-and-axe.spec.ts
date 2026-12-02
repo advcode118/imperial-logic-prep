@@ -190,3 +190,17 @@ test('drill: truth table builder graded correct', async ({ page }) => {
   await expect(page.getByText(/✓ Correct!/i)).toBeVisible();
   await expect(page.getByText('✓ Solved')).toBeVisible();
 });
+
+test('drill: justification editor renders nested assumption boxes', async ({ page }) => {
+  await page.goto('#/m/m4-nd-core/d/m4-justify-nested');
+  const list = page.locator('.fitch-justify-list');
+  await expect(list).toBeVisible();
+  expect(await list.locator('.fitch-box-seg.seg-open').count()).toBeGreaterThan(0);
+  expect(await list.locator('.fitch-box-seg.seg-close').count()).toBeGreaterThan(0);
+});
+
+test('drill: three-atom truth table always grades sub-formula columns', async ({ page }) => {
+  await page.goto('#/m/m2-semantics/d/m2-tt-three');
+  await expect(page.getByText('Every sub-formula column is graded.')).toBeVisible();
+  await expect(page.getByLabel('Show intermediate sub-formula columns')).toHaveCount(0);
+});
