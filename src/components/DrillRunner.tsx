@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Drill, JustifyDrill, SpotBugDrill } from '../content/types';
+import { Drill, ExamDrill, JustifyDrill, SpotBugDrill } from '../content/types';
 import { ProofLine, verifyProof } from '../logic/fitch';
 import {
   formatFormula,
   formatFullyBracketed,
   formulaEquals,
+  getAtoms,
   hasExplicitBracketing,
   parseFormula,
   parseFormulaOrThrow,
@@ -16,6 +17,8 @@ import {
   formatValuation,
   isCNF,
   isDNF,
+  isFullNormalForm,
+  usesOnlyNand,
   Valuation,
 } from '../logic/semantics';
 import { useAppState } from '../state/progress';
@@ -27,7 +30,9 @@ import { TruthTableBuilder } from './TruthTableBuilder';
 
 export interface DrillRunnerProps {
   drill: Drill;
-  headingLevel?: 'h1' | 'h2';
+  headingLevel?: 'h1' | 'h2' | 'h3';
+  /** Set when rendered as one part of an exam question: progress is reported to the parent. */
+  embedded?: { label: string; marks: number; onSolved: () => void; onAttempted: () => void };
 }
 
 interface Feedback {
@@ -35,9 +40,27 @@ interface Feedback {
   message: string;
 }
 
-export const DrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 'h2' }) => {
-  const { progress, markAttempted, markSolved } = useAppState();
-  const isSolved = Boolean(progress.solved[drill.id]);
+export const DrillRunner: React.FC<DrillRunnerProps> = (props) =>
+  props.drill.kind === 'exam' ? (
+    <ExamRunner drill={props.drill} headingLevel={props.headingLevel === 'h1' ? 'h1' : 'h2'} />
+  ) : (
+    <SingleDrillRunner {...props} />
+  );
+
+const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 'h2', embedded }) => {
+  const { progress, markAttempted: markAttemptedGlobal, markSolved: markSolvedGlobal } = useAppState();
+  const [partSolved, setPartSolved] = useState(false);
+  const isSolved = embedded ? partSolved : Boolean(progress.solved[drill.id]);
+  const markSolved = (id: string, moduleId: string) => {
+    if (embedded) {
+      setPartSolved(true);
+      embedded.onSolved();
+    } else markSolvedGlobal(id, moduleId);
+  };
+  const markAttempted = (id: string, moduleId: string) => {
+    if (embedded) embedded.onAttempted();
+    else markAttemptedGlobal(id, moduleId);
+  };
 
   const [hintsShown, setHintsShown] = useState(0);
   const [revealed, setRevealed] = useState(false);
@@ -112,6 +135,10 @@ export const DrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 
       return;
     }
     const ref = parseFormulaOrThrow(drill.reference);
+    if (drill.allowNand && !usesOnlyNand(parsed.formula)) {
+      fail('Use only the Sheffer stroke ↑ and atoms — no ¬, ∧, ∨, →, ↔, ⊤ or ⊥.');
+      return;
+    }
     const eq = equivalent(parsed.formula, ref);
     if (eq.equivalent) {
       succeed(`Correct! ${formatFormula(parsed.formula)} is logically equivalent to the reference translation.`);
@@ -175,6 +202,10 @@ export const DrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 
     const eq = equivalent(parsed.formula, source);
     const formOk = drill.targetForm === 'cnf' ? isCNF(parsed.formula) : isDNF(parsed.formula);
     const formName = drill.targetForm.toUpperCase();
+    if (eq.equivalent && formOk && drill.full && !isFullNormalForm(parsed.formula, drill.targetForm, getAtoms(source))) {
+      fail(`Equivalent and in ${formName}, but not FULL: every ${drill.targetForm === 'cnf' ? 'clause' : 'term'} must mention every atom (${getAtoms(source).join(', ')}) exactly once, one per ${drill.targetForm === 'cnf' ? 'F' : 'T'} row.`);
+      return;
+    }
 
     if (eq.equivalent && formOk) {
       succeed(`Correct! ${formatFormula(parsed.formula)} is in ${formName} and logically equivalent to ${drill.sourceFormula}.`);
@@ -237,10 +268,11 @@ export const DrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 
     proof: 'Fitch proof',
     justify: 'Fill justifications',
     'spot-bug': 'Spot the bug',
+    exam: 'Exam question',
   };
 
   return (
-    <section className="drill-card" aria-labelledby={`drill-title-${drill.id}`}>
+    <section className={`drill-card ${embedded ? 'is-part' : ''}`} aria-labelledby={`drill-title-${drill.id}`}>
       <header className="drill-header">
         <div className="drill-meta-row">
           <span className="pill-tag">{kindLabel[drill.kind]}</span>
@@ -252,7 +284,12 @@ export const DrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 
             <span className="status-badge status-neutral">Unsolved</span>
           )}
         </div>
-        {headingLevel === 'h1' ? (
+        {embedded ? (
+          <h3 id={`drill-title-${drill.id}`} className="drill-title drill-title-part">
+            <span className="part-label mono">({embedded.label})</span> {drill.title}{' '}
+            <span className="part-marks">[{embedded.marks} mark{embedded.marks === 1 ? '' : 's'}]</span>
+          </h3>
+        ) : headingLevel === 'h1' ? (
           <h1 id={`drill-title-${drill.id}`} className="drill-title">
             {drill.title}
           </h1>
@@ -569,7 +606,7 @@ export const DrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = 
 
         {revealed && (
           <div className="solution-box">
-            <h3 className="solution-heading">Reference answer</h3>
+            <h3 className="solution-heading">{embedded ? 'Model answer' : 'Reference answer'}</h3>
             {drill.kind === 'mc' && (
               <p>
                 <strong>Option {String.fromCharCode(65 + drill.correctIndex)}:</strong>{' '}
@@ -682,5 +719,59 @@ const JustifyEditor: React.FC<{
         );
       })}
     </div>
+  );
+};
+
+const ExamRunner: React.FC<{ drill: ExamDrill; headingLevel: 'h1' | 'h2' }> = ({ drill, headingLevel }) => {
+  const { progress, markAttempted, markSolved } = useAppState();
+  const [solvedParts, setSolvedParts] = useState<Record<string, boolean>>({});
+  useEffect(() => setSolvedParts({}), [drill]);
+  const earned = drill.parts.reduce((sum, p) => sum + (solvedParts[p.drill.id] ? p.marks : 0), 0);
+  const isSolved = Boolean(progress.solved[drill.id]);
+  const Heading = headingLevel;
+
+  return (
+    <section className="drill-card exam-card" aria-labelledby={`drill-title-${drill.id}`}>
+      <header className="drill-header">
+        <div className="drill-meta-row">
+          <span className="pill-tag">Exam question · {drill.totalMarks} marks</span>
+          {isSolved ? (
+            <span className="status-badge status-good">✓ Solved</span>
+          ) : progress.attempted[drill.id] ? (
+            <span className="status-badge status-warn">Attempted</span>
+          ) : (
+            <span className="status-badge status-neutral">Unsolved</span>
+          )}
+          <span className="status-badge status-neutral" role="status">
+            Score: {earned}/{drill.totalMarks}
+          </span>
+        </div>
+        <Heading id={`drill-title-${drill.id}`} className="drill-title">
+          {drill.title}
+        </Heading>
+        <p className="drill-prompt">{drill.prompt}</p>
+      </header>
+      <ol className="exam-parts">
+        {drill.parts.map((part) => (
+          <li key={part.drill.id} className="exam-part">
+            <SingleDrillRunner
+              drill={part.drill}
+              embedded={{
+                label: part.label,
+                marks: part.marks,
+                onAttempted: () => markAttempted(drill.id, drill.moduleId),
+                onSolved: () =>
+                  setSolvedParts((prev) => {
+                    const next = { ...prev, [part.drill.id]: true };
+                    if (drill.parts.every((p) => next[p.drill.id])) markSolved(drill.id, drill.moduleId);
+                    return next;
+                  }),
+              }}
+            />
+          </li>
+        ))}
+      </ol>
+      <p className="solution-explanation">{drill.explanation}</p>
+    </section>
   );
 };

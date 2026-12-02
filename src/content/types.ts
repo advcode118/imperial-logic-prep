@@ -51,6 +51,8 @@ export interface TranslateDrill extends BaseDrill {
   atomsLegend?: Array<{ atom: string; meaning: string }>;
   reference: string;
   allowNand?: boolean;
+  /** For ↑-only drills: the formula the answer must be equivalent to (machine-checked). */
+  equivalentTo?: string;
 }
 
 export interface BracketDrill extends BaseDrill {
@@ -78,7 +80,10 @@ export interface EquivalenceDrill extends BaseDrill {
   kind: 'equivalence';
   sourceFormula: string;
   targetForm: 'cnf' | 'dnf';
+  /** Require the full (canonical) normal form: every clause/term mentions every atom. */
+  full?: boolean;
   reference: string;
+  /** Equivalence chain, one law per step: "≡ formula  [Law]". Each step is machine-checked. */
   stepsExplanation: string[];
 }
 
@@ -109,8 +114,30 @@ export interface SpotBugDrill extends BaseDrill {
   sequent: ProofSequent;
   lines: ProofLine[];
   bugLine: number; // 1-based
+  /** Substring the verifier's error message at bugLine must contain. */
+  verifierMessageIncludes: string;
   options: string[];
   correctIndex: number;
+}
+
+export type ExamPartDrill =
+  | McDrill
+  | TranslateDrill
+  | TruthTableDrill
+  | CountermodelDrill
+  | EquivalenceDrill
+  | ProofDrill;
+
+export interface ExamPart {
+  label: string;
+  marks: number;
+  drill: ExamPartDrill;
+}
+
+export interface ExamDrill extends BaseDrill {
+  kind: 'exam';
+  totalMarks: number;
+  parts: ExamPart[];
 }
 
 export type Drill =
@@ -122,7 +149,8 @@ export type Drill =
   | EquivalenceDrill
   | ProofDrill
   | JustifyDrill
-  | SpotBugDrill;
+  | SpotBugDrill
+  | ExamDrill;
 
 export interface ProverPreset {
   id: string;

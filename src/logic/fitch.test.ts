@@ -230,4 +230,89 @@ describe('fitch natural deduction verifier', () => {
     ]);
     expect(verifyProof(parsed, { premises: ['p ∧ q'], conclusion: 'p → q' }).complete).toBe(true);
   });
+
+  it('accepts the slide comma-range forms ¬I(1, 3) and →I(2, 5) as well as en-dash/hyphen ranges', () => {
+    const negComma: ProofLine[] = [
+      { depth: 1, formula: 'p ∧ ¬p', justification: 'asm' },
+      { depth: 1, formula: 'p', justification: '∧E(1)' },
+      { depth: 1, formula: '¬p', justification: '∧E(1)' },
+      { depth: 1, formula: '⊥', justification: '¬E(2, 3)' },
+      { depth: 0, formula: '¬(p ∧ ¬p)', justification: '¬I(1, 4)' },
+    ];
+    expect(verifyProof(negComma, { premises: [], conclusion: '¬(p ∧ ¬p)' }).complete).toBe(true);
+    const body = (j: string): ProofLine[] => [
+      { depth: 0, formula: 'p → q', justification: 'premise' },
+      { depth: 1, formula: 'q → r', justification: 'asm' },
+      { depth: 2, formula: 'p', justification: 'asm' },
+      { depth: 2, formula: 'q', justification: '→E(1, 3)' },
+      { depth: 2, formula: 'r', justification: '→E(2, 4)' },
+      { depth: 1, formula: 'p → r', justification: '→I(3–5)' },
+      { depth: 0, formula: '(q → r) → (p → r)', justification: j },
+    ];
+    const seq = { premises: ['p → q'], conclusion: '(q → r) → (p → r)' };
+    for (const j of ['→I(2–6)', '→I(2-6)', '→I(2, 6)', '->I(2-6)', 'impI(2, 6)']) {
+      expect(verifyProof(body(j), seq).complete, j).toBe(true);
+    }
+  });
+
+  it('accepts ASCII formula aliases (~ ! & | -> <-> bot top F T) in proof lines', () => {
+    const lines: ProofLine[] = [
+      { depth: 0, formula: 'p & q', justification: 'premise' },
+      { depth: 0, formula: 'q', justification: 'andE(1)' },
+      { depth: 0, formula: 'q | ~r', justification: 'orI(2)' },
+      { depth: 0, formula: 'top', justification: 'topI' },
+      { depth: 1, formula: '!q', justification: 'asm' },
+      { depth: 1, formula: 'bot', justification: 'notE(2, 5)' },
+      { depth: 0, formula: '!q -> F', justification: '->I(5-6)' },
+      { depth: 0, formula: '(p <-> p) | T', justification: 'orI(4)' },
+    ];
+    const res = verifyProof(lines, { premises: ['p ∧ q'], conclusion: '(p ↔ p) ∨ ⊤' });
+    expect(res.allLinesOk, res.summary).toBe(true);
+    expect(res.complete).toBe(true);
+  });
+
+  it('∨E: rejects citing the first case box from inside the second (sibling boxes)', () => {
+    const lines: ProofLine[] = [
+      { depth: 0, formula: 'p ∨ q', justification: 'premise' },
+      { depth: 1, formula: 'p', justification: 'asm' },
+      { depth: 1, formula: 'p ∨ q', justification: '∨I(2)' },
+      { depth: 1, formula: 'q', justification: 'asm' },
+      { depth: 1, formula: 'p', justification: '✓(2)' },
+    ];
+    const res = verifyProof(lines);
+    expect(res.lines[4]?.ok).toBe(false);
+    expect(res.lines[4]?.message).toMatch(/Line 2 is inside the box 2–3, which closed at line 3/);
+  });
+
+  it('reports “complete” only at depth 0 with every box closed', () => {
+    const open: ProofLine[] = [
+      { depth: 1, formula: 'p', justification: 'asm' },
+      { depth: 1, formula: 'p', justification: '✓(1)' },
+    ];
+    const r1 = verifyProof(open, { premises: [], conclusion: 'p' });
+    expect(r1.allLinesOk).toBe(true);
+    expect(r1.complete).toBe(false);
+    expect(r1.summary).toMatch(/still open/);
+    const done = [...open, { depth: 0, formula: 'p → p', justification: '→I(1–2)' }];
+    expect(verifyProof(done, { premises: [], conclusion: 'p → p' }).complete).toBe(true);
+    expect(verifyProof(done, { premises: [], conclusion: 'p → q' }).complete).toBe(false);
+  });
+
+  it('gives human-readable messages for common rule misuse', () => {
+    const msg = (lines: ProofLine[]) => verifyProof(lines).lines[lines.length - 1]!.message;
+    expect(
+      msg([
+        { depth: 0, formula: 'p → q', justification: 'premise' },
+        { depth: 0, formula: 'q', justification: 'premise' },
+        { depth: 0, formula: 'p', justification: '→E(1, 2)' },
+      ]),
+    ).toMatch(/needs an implication φ → ψ and its antecedent φ/);
+    expect(
+      msg([
+        { depth: 0, formula: 'p', justification: 'premise' },
+        { depth: 0, formula: 'p', justification: '✓(2)' },
+      ]),
+    ).toMatch(/line 2|later|itself|forward/i);
+    expect(msg([{ depth: 0, formula: 'p', justification: 'magic(1)' }])).toMatch(/rule|justification/i);
+  });
 });
