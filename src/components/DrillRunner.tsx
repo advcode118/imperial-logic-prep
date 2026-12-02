@@ -396,6 +396,7 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
             key={drill.id}
             formulas={drill.formulas}
             defaultIncludeSubformulas={drill.includeSubformulas}
+            requireSubformulas={drill.includeSubformulas}
             classifyTarget={drill.classifyTarget}
             onAttempted={() => markAttempted(drill.id, drill.moduleId)}
             onSolved={() => markSolved(drill.id, drill.moduleId)}
