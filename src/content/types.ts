@@ -85,6 +85,8 @@ export interface EquivalenceDrill extends BaseDrill {
   reference: string;
   /** Equivalence chain, one law per step: "≡ formula  [Law]". Each step is machine-checked. */
   stepsExplanation: string[];
+  /** Simplification drills: at most this many atom/constant occurrences. */
+  maxLiterals?: number;
 }
 
 export interface ProofDrill extends BaseDrill {

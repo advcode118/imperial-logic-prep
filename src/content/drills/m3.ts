@@ -59,6 +59,7 @@ export const M3_DRILLS: Drill[] = [
     ],
     targetForm: 'cnf',
     reference: 'p',
+    maxLiterals: 1,
     hints: ['Implication law twice: (¬q ∨ p) ∧ (¬¬q ∨ p).', 'Double negation, then distributivity in reverse: p ∨ (¬q ∧ q).'],
     explanation:
       '≡ (¬q ∨ p) ∧ (q ∨ p) [Imp, DN] ≡ p ∨ (¬q ∧ q) [Comm, Dist] ≡ p ∨ ⊥ [Contradiction] ≡ p [Identity]. A lone literal is already in CNF.',

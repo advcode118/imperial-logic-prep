@@ -12,6 +12,7 @@ import {
 } from '../logic/parser';
 import {
   collectAtoms,
+  countLeaves,
   equivalent,
   evaluate,
   formatValuation,
@@ -209,6 +210,13 @@ const SingleDrillRunner: React.FC<DrillRunnerProps> = ({ drill, headingLevel = '
     const formName = drill.targetForm.toUpperCase();
     if (eq.equivalent && formOk && drill.full && !isFullNormalForm(parsed.formula, drill.targetForm, getAtoms(source))) {
       fail(`Equivalent and in ${formName}, but not FULL: every ${drill.targetForm === 'cnf' ? 'clause' : 'term'} must mention every atom (${getAtoms(source).join(', ')}) exactly once, one per ${drill.targetForm === 'cnf' ? 'F' : 'T'} row.`);
+      return;
+    }
+
+    if (eq.equivalent && formOk && drill.maxLiterals !== undefined && countLeaves(parsed.formula) > drill.maxLiterals) {
+      fail(
+        `Equivalent and in ${formName}, but not simplified: aim for at most ${drill.maxLiterals} literal${drill.maxLiterals === 1 ? '' : 's'}. Keep applying laws (Distributivity, Contradiction, Identity, Absorption).`,
+      );
       return;
     }
 
