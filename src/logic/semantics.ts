@@ -316,3 +316,38 @@ export function formatValuation(val: Valuation): string {
     .map(([k, v]) => `${k}=${v ? 'T' : 'F'}`)
     .join(', ');
 }
+
+function flatten(f: Formula, op: 'and' | 'or'): Formula[] {
+  return f.kind === 'bin' && f.op === op ? [...flatten(f.left, op), ...flatten(f.right, op)] : [f];
+}
+
+/**
+ * True iff f is a FULL (canonical) CNF/DNF over `atoms`: every clause (CNF) or term (DNF)
+ * mentions each atom exactly once, and no clause/term is repeated.
+ */
+export function isFullNormalForm(f: Formula, form: 'cnf' | 'dnf', atoms: string[]): boolean {
+  if (form === 'cnf' ? !isCNF(f) : !isDNF(f)) return false;
+  const outer = form === 'cnf' ? 'and' : 'or';
+  const inner = form === 'cnf' ? 'or' : 'and';
+  const seen = new Set<string>();
+  for (const part of flatten(f, outer)) {
+    const lits = flatten(part, inner);
+    const names = lits.map((lit) => (lit.kind === 'not' ? lit.operand : lit)).map((a) => (a.kind === 'atom' ? a.name : '?'));
+    if (names.length !== atoms.length || new Set(names).size !== atoms.length) return false;
+    if (!atoms.every((a) => names.includes(a))) return false;
+    const key = lits
+      .map((lit) => (lit.kind === 'not' && lit.operand.kind === 'atom' ? `¬${lit.operand.name}` : lit.kind === 'atom' ? lit.name : '?'))
+      .sort()
+      .join(',');
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
+}
+
+/** True iff the only connective in f is the Sheffer stroke ↑ (atoms allowed, no constants). */
+export function usesOnlyNand(f: Formula): boolean {
+  if (f.kind === 'atom') return true;
+  if (f.kind === 'bin' && f.op === 'nand') return usesOnlyNand(f.left) && usesOnlyNand(f.right);
+  return false;
+}

@@ -390,6 +390,67 @@ kbd {
   color: var(--accent);
 }
 
+.pill-tag,
+.status-badge {
+  white-space: nowrap;
+}
+
+/* Exam-style multi-part questions */
+.exam-parts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-4);
+}
+
+.exam-part > .drill-card {
+  border: 0;
+  border-left: 3px solid var(--accent);
+  border-radius: 0;
+  background: var(--bg-raised);
+  padding: var(--s-4);
+}
+
+.exam-part .drill-title {
+  font-size: var(--t-lg);
+}
+
+.exam-card > .solution-explanation {
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+
+.lesson-code-figure {
+  margin: var(--s-3) 0 var(--s-4);
+}
+
+.lesson-code-caption {
+  font-size: var(--t-xs);
+  color: var(--muted);
+  margin-bottom: var(--s-1);
+}
+
+.lesson-code {
+  margin: 0;
+  padding: var(--s-3) var(--s-4);
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius);
+  overflow-x: auto;
+  line-height: 1.45;
+}
+
+.lesson-code code {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  white-space: pre;
+}
+
 /* Home page */
 .hero {
   padding-bottom: var(--s-6);
@@ -976,6 +1037,12 @@ kbd {
   font-size: var(--t-sm);
 }
 
+.feedback-banner.is-neutral {
+  background: var(--bg-raised);
+  color: var(--fg);
+  border-color: var(--border-strong);
+}
+
 .feedback-banner.is-good {
   background: var(--good-bg);
   color: var(--good);
@@ -1241,93 +1308,93 @@ kbd {
 }
 
 .fitch-row {
-  display: flex;
+  --box-indent: 0.95rem;
+  --box-inset-right: 0.4rem;
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr) minmax(7.5rem, 11rem);
   align-items: stretch;
-  min-height: 2rem;
+  min-height: 2.1rem;
 }
 
 .fitch-row.is-hl-bad {
   background: var(--bad-bg);
+  box-shadow: inset 3px 0 0 var(--bad);
 }
 
 .fitch-row.is-hl-good {
   background: var(--good-bg);
+  box-shadow: inset 3px 0 0 var(--good);
 }
 
 .fitch-row.is-hl-accent {
   background: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .fitch-gutter {
-  flex: 0 0 2.1rem;
-  text-align: right;
-  padding: 0.25rem 0.5rem 0.25rem 0;
-  color: var(--muted);
-  font-size: var(--t-xs);
-  user-select: none;
-  border-right: 1px solid var(--rule);
-}
-
-.fitch-body {
-  flex: 1;
-  display: flex;
-  align-items: stretch;
-  min-width: 0;
-  padding-left: 0.45rem;
-}
-
-.fitch-rail {
-  flex: 0 0 0.9rem;
-  border-left: 2px solid var(--accent);
-  margin-left: 0.15rem;
-}
-
-.fitch-rail.rail-open {
-  margin-top: 0.2rem;
-  border-top: 1px solid var(--accent);
-}
-
-.fitch-rail.rail-close {
-  margin-bottom: 0.2rem;
-  border-bottom: 1px solid var(--accent);
-}
-
-.fitch-cell {
-  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-3);
-  padding: 0.22rem 0.5rem;
-  min-width: 0;
-}
-
-.fitch-cell.in-box {
-  background: var(--bg-raised);
+  justify-content: flex-end;
+  padding-right: 0.55rem;
+  color: var(--muted);
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
   border-right: 1px solid var(--border-strong);
 }
 
-.fitch-cell.box-top {
-  margin-top: 0.2rem;
-  border-top: 1px solid var(--accent);
+.fitch-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0.25rem var(--s-2) 0.25rem calc(0.6rem + var(--depth, 0) * var(--box-indent));
 }
 
-.fitch-cell.box-bottom {
-  margin-bottom: 0.2rem;
-  border-bottom: 1px solid var(--accent);
+/* Each enclosing box contributes one slice per line; slices stack into nested bordered boxes. */
+.fitch-box-seg {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(0.35rem + (var(--d) - 1) * var(--box-indent));
+  right: calc(var(--box-inset-right) * var(--d));
+  border-left: 2px solid var(--fg);
+  border-right: 1px solid var(--border-strong);
+  pointer-events: none;
 }
 
-.fitch-cell.is-asm {
-  border-bottom: 1px dashed var(--accent);
+.fitch-box-seg.seg-open {
+  top: 3px;
+  border-top: 1px solid var(--border-strong);
+}
+
+.fitch-box-seg.seg-close {
+  bottom: calc(1px + (var(--d) - 1) * 2px);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.fitch-box-seg.seg-asm::after {
+  content: '';
+  position: absolute;
+  left: 0.3rem;
+  right: 35%;
+  bottom: 0;
+  border-bottom: 1px solid var(--fg);
 }
 
 .fitch-formula {
+  position: relative;
   font-size: var(--code-size);
   color: var(--fg);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .fitch-just {
+  display: flex;
+  align-items: center;
+  padding: 0.25rem var(--s-2) 0.25rem var(--s-3);
+  border-left: 1px solid var(--rule);
   font-size: var(--t-xs);
   color: var(--muted);
   white-space: nowrap;
@@ -1420,16 +1487,26 @@ kbd {
 }
 
 .fitch-edit-row {
-  gap: var(--s-2);
+  grid-template-columns: 2.4rem minmax(9rem, 1fr) minmax(8rem, 13rem) auto;
   align-items: stretch;
 }
 
 .fitch-edit-row.is-row-bad {
   background: var(--bad-bg);
+  box-shadow: inset 3px 0 0 var(--bad);
 }
 
-.fitch-edit-cell {
-  gap: var(--s-2);
+.fitch-edit-row .fitch-body {
+  padding-right: calc(var(--s-2) + var(--depth, 0) * var(--box-inset-right));
+}
+
+.fitch-just-col {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: 0.25rem var(--s-2);
+  border-left: 1px solid var(--rule);
+  min-width: 0;
 }
 
 .fitch-input {
@@ -1447,14 +1524,16 @@ kbd {
 }
 
 .fitch-formula-input {
-  flex: 1.5;
-  min-width: 8rem;
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
 }
 
 .fitch-just-input {
   flex: 1;
-  min-width: 6.5rem;
-  max-width: 12rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .line-check-icon {
@@ -1570,6 +1649,13 @@ kbd {
   .prover-workspace {
     grid-template-columns: minmax(0, 1.45fr) minmax(19rem, 0.95fr);
     align-items: start;
+  }
+  .prover-sidebar {
+    position: sticky;
+    top: calc(var(--topbar) + var(--s-3));
+    max-height: calc(100vh - var(--topbar) - var(--s-5));
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 
@@ -1719,15 +1805,43 @@ kbd {
 }
 
 @media (max-width: 40rem) {
+  .topbar-inner {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: 'brand theme' 'nav nav';
+    row-gap: var(--s-1);
+    padding: var(--s-2) var(--s-3);
+  }
+  .brand-link {
+    grid-area: brand;
+  }
+  .theme-switcher {
+    grid-area: theme;
+  }
+  .top-nav {
+    grid-area: nav;
+    margin: 0 calc(-1 * var(--s-2));
+    gap: 0;
+  }
   .drill-card {
     padding: var(--s-4);
   }
+  .exam-card {
+    padding: var(--s-3);
+  }
+  .exam-part > .drill-card {
+    padding: var(--s-3);
+  }
+  .fitch-row {
+    --box-indent: 0.7rem;
+    grid-template-columns: 1.9rem minmax(0, 1fr) auto;
+  }
   .fitch-edit-row {
-    flex-wrap: wrap;
+    grid-template-columns: 1.9rem minmax(0, 1fr) minmax(6.5rem, 40%);
   }
   .row-controls {
-    width: 100%;
+    grid-column: 1 / -1;
     justify-content: flex-end;
-    padding: 2px 0 4px;
+    padding: 2px var(--s-2) 4px;
   }
 }
